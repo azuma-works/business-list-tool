@@ -40,6 +40,70 @@ var RESULT_COLUMNS = [
   '気になる点',
 ];
 
+/** 「入力」シートの地域 (B1) で選択できる地域一覧 (ドロップダウン用。自由入力も可) */
+var REGION_LIST = [
+  '千代田区',
+  '中央区',
+  '港区',
+  '新宿区',
+  '文京区',
+  '台東区',
+  '墨田区',
+  '江東区',
+  '品川区',
+  '目黒区',
+  '大田区',
+  '世田谷区',
+  '渋谷区',
+  '中野区',
+  '杉並区',
+  '豊島区',
+  '北区',
+  '荒川区',
+  '板橋区',
+  '練馬区',
+  '足立区',
+  '葛飾区',
+  '江戸川区',
+  '八王子市',
+  '立川市',
+  '武蔵野市',
+  '町田市',
+  '府中市',
+  '調布市',
+  '横浜市',
+  '川崎市',
+  'さいたま市',
+  '千葉市',
+  '船橋市',
+  '松戸市',
+  '柏市',
+];
+
+/** 「入力」シートの業種 (B2) で選択できる業種一覧 (ドロップダウン用。自由入力も可) */
+var INDUSTRY_LIST = [
+  '美容室',
+  '理容室',
+  'カフェ',
+  'レストラン',
+  '居酒屋',
+  'ベーカリー',
+  '歯科医院',
+  'クリニック',
+  '整体・整骨院',
+  'ネイルサロン',
+  'エステサロン',
+  'フィットネスジム',
+  '学習塾',
+  '不動産会社',
+  '工務店',
+  '自動車整備工場',
+  'ペットサロン',
+  'クリーニング店',
+  '花屋',
+  '薬局',
+];
+
 var NO_WEBSITE_SUMMARY = 'Webサイトがなく、オンラインで見つけてもらいにくい状態です。';
 
 /** モック用サンプルデータ (data/sample_businesses.json と同一内容) */
@@ -96,7 +160,11 @@ function showApiKeySettings() {
 
 // ===== 入力・結果シート =====
 
-/** 「入力」シートがなければ作成し、ラベル (A1=地域 / A2=業種) を用意する */
+/**
+ * 「入力」シートがなければ作成し、ラベル (A1=地域 / A2=業種) を用意する。
+ * B1 (地域) と B2 (業種) には候補リストのドロップダウンを設定する
+ * (allowInvalid = true なので、リストにない値の自由入力も受け付ける)。
+ */
 function ensureInputSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(INPUT_SHEET_NAME);
@@ -105,6 +173,18 @@ function ensureInputSheet_() {
   }
   if (!sheet.getRange('A1').getValue()) sheet.getRange('A1').setValue('地域');
   if (!sheet.getRange('A2').getValue()) sheet.getRange('A2').setValue('業種');
+  sheet.getRange('B1').setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList(REGION_LIST, true)
+      .setAllowInvalid(true)
+      .build()
+  );
+  sheet.getRange('B2').setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList(INDUSTRY_LIST, true)
+      .setAllowInvalid(true)
+      .build()
+  );
   return sheet;
 }
 
