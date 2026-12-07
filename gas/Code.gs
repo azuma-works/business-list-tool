@@ -186,6 +186,14 @@ function ensureInputSheet_() {
       .setAllowInvalid(true)
       .build()
   );
+  // 見た目: ラベル列は太字＋薄い青地、入力欄とあわせて罫線、列幅
+  sheet.getRange('A1:A2')
+    .setFontWeight('bold')
+    .setBackground('#dbe7f3')
+    .setHorizontalAlignment('center');
+  sheet.getRange('A1:B2').setBorder(true, true, true, true, true, true, '#b7c9e2', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.setColumnWidth(1, 70);
+  sheet.setColumnWidth(2, 220);
   return sheet;
 }
 
@@ -214,12 +222,88 @@ function writeResults_(rows) {
   var sheet = ensureResultSheet_();
   var lastRow = sheet.getLastRow();
   if (lastRow > 1) {
-    sheet.getRange(2, 1, lastRow - 1, RESULT_COLUMNS.length).clearContent();
+    var oldRange = sheet.getRange(2, 1, lastRow - 1, RESULT_COLUMNS.length);
+    oldRange.clearContent();
+    oldRange.clearFormat();
   }
   if (rows.length > 0) {
     sheet.getRange(2, 1, rows.length, RESULT_COLUMNS.length).setValues(rows);
   }
+  formatResultSheet_(sheet, rows.length);
   return sheet;
+}
+
+/**
+ * 「結果」シートの見た目を整える。
+ * ヘッダー行の色付け・固定、全データへの罫線、行ごとの帯色、
+ * 列幅、スコアの色分け (90以上=緑 / 50〜89=橙 / 50未満・取得失敗=赤) を適用する。
+ */
+function formatResultSheet_(sheet, rowCount) {
+  var colCount = RESULT_COLUMNS.length;
+
+  // 列幅
+  var widths = [180, 90, 260, 240, 80, 60, 95, 380];
+  for (var c = 0; c < colCount; c++) {
+    sheet.setColumnWidth(c + 1, widths[c]);
+  }
+
+  // ヘッダー行: 紺地に白字・太字・中央揃え、行を固定
+  var header = sheet.getRange(1, 1, 1, colCount);
+  header
+    .setBackground('#1f4e79')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle');
+  sheet.setRowHeight(1, 28);
+  sheet.setFrozenRows(1);
+
+  if (rowCount <= 0) return;
+  var data = sheet.getRange(2, 1, rowCount, colCount);
+
+  // 罫線と帯色 (偶数行だけ薄い青)
+  data.setBorder(true, true, true, true, true, true, '#b7c9e2', SpreadsheetApp.BorderStyle.SOLID);
+  data.setVerticalAlignment('top');
+  var backgrounds = [];
+  for (var r = 0; r < rowCount; r++) {
+    var rowBg = [];
+    for (var k = 0; k < colCount; k++) {
+      rowBg.push(r % 2 === 1 ? '#eef3f8' : '#ffffff');
+    }
+    backgrounds.push(rowBg);
+  }
+  data.setBackgrounds(backgrounds);
+
+  // 中央揃えにする列: スマホ対応 (5) / SSL (6) / 表示速度スコア (7)
+  [5, 6, 7].forEach(function (col) {
+    sheet.getRange(2, col, rowCount, 1).setHorizontalAlignment('center');
+  });
+  // URL (4) と気になる点 (8) は折り返し
+  [4, 8].forEach(function (col) {
+    sheet.getRange(2, col, rowCount, 1).setWrap(true);
+  });
+
+  // スコアの色分け
+  var scoreRange = sheet.getRange(2, 7, rowCount, 1);
+  var values = scoreRange.getValues();
+  var colors = [];
+  var weights = [];
+  for (var i = 0; i < rowCount; i++) {
+    var v = String(values[i][0]);
+    var n = parseInt(v, 10);
+    if (!isNaN(n)) {
+      colors.push([n >= 90 ? '#1e7d32' : n >= 50 ? '#b26a00' : '#c62828']);
+      weights.push(['bold']);
+    } else if (v === '取得失敗') {
+      colors.push(['#c62828']);
+      weights.push(['normal']);
+    } else {
+      colors.push(['#000000']);
+      weights.push(['normal']);
+    }
+  }
+  scoreRange.setFontColors(colors);
+  scoreRange.setFontWeights(weights);
 }
 
 // ===== 収集部 (collect.py 相当) =====
