@@ -17,7 +17,7 @@
  *   OPENAI_API_KEY        (任意: 生成 AI 要約用)
  *   OPENAI_BASE_URL       (任意: 既定 https://api.openai.com/v1)
  *   OPENAI_MODEL          (任意: 既定 gpt-4o-mini)
- * PageSpeed Insights API はキーなしで利用します。
+ * PageSpeed Insights API はスクリプトプロパティ PAGESPEED_API_KEY があればキー付き、なければキーなしで利用します。
  */
 
 // ===== 定数 =====
@@ -138,6 +138,7 @@ function showApiKeySettings() {
 
   var targets = [
     { key: 'GOOGLE_PLACES_API_KEY', label: 'Google Places API キー（本番収集に必須）' },
+    { key: 'PAGESPEED_API_KEY', label: 'PageSpeed Insights API キー（診断スコア用・任意。未設定時はキーなしで試行）' },
     { key: 'OPENAI_API_KEY', label: 'OpenAI 互換 API キー（生成 AI 要約用・任意）' },
   ];
 
@@ -333,7 +334,7 @@ function parsePagespeed_(body) {
 }
 
 /**
- * PageSpeed Insights API (キーなし・モバイル戦略) を実行する。
+ * PageSpeed Insights API (モバイル戦略、キー設定時はキー付き) を実行する。
  * 失敗しても例外で落とさず、取得失敗として記録する。
  * 戻り値: { score, mobile, failed }
  */
@@ -341,6 +342,10 @@ function checkPagespeed_(url) {
   var requestUrl = PAGESPEED_URL +
     '?url=' + encodeURIComponent(url) +
     '&strategy=mobile&category=performance';
+  var psiKey = (PropertiesService.getScriptProperties().getProperty('PAGESPEED_API_KEY') || '').trim();
+  if (psiKey) {
+    requestUrl += '&key=' + encodeURIComponent(psiKey);
+  }
   try {
     var resp = UrlFetchApp.fetch(requestUrl, { muteHttpExceptions: true });
     if (resp.getResponseCode() !== 200) {
