@@ -38,10 +38,10 @@
 
 <div class="panel">
   <label for="area">地域</label>
-  <input id="area" list="regionList" placeholder="例: 中央区">
+  <input id="area" list="regionList" placeholder="例: 中央区" value="東京都中央区">
   <datalist id="regionList"></datalist>
   <label for="industry">業種</label>
-  <input id="industry" list="industryList" placeholder="例: 美容室">
+  <input id="industry" list="industryList" placeholder="例: 美容室" value="美容室">
   <datalist id="industryList"></datalist>
   <button class="primary" id="runBtn" onclick="run(false)">収集を実行</button>
   <button class="secondary" id="mockBtn" onclick="run(true)">モックで試す</button>
@@ -115,7 +115,7 @@
   var INITIAL_ROWS = <?= JSON.stringify(initialRows || []).replace(/</g, '\\u003c') ?>;
   if (INITIAL_ROWS.length) {
     document.getElementById('result').innerHTML = buildTable(INITIAL_ROWS);
-    setStatus('取得済みのサンプルデータを表示しています（' + INITIAL_ROWS.length + ' 件）', false);
+    setStatus('東京都中央区 × 美容室 の検索結果（サンプルデータ）を表示しています（' + INITIAL_ROWS.length + ' 件）', false);
   }
   function run(mock) {
     var area = document.getElementById('area').value.trim();
