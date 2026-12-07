@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>営業先リスト収集ツール（デモ）</title>
+<style>
+body { font-family: sans-serif; margin: 16px; color: #222; background: #fff;}
+h1 { font-size: 20px; margin: 0 0 12px;}
+.demo-note { background: #fff7e0; border: 1px solid #e0c36a; border-radius: 6px;
+padding: 10px 12px; font-size: 13px; margin-bottom: 14px;}
+.form { margin-bottom: 10px; font-size: 14px;}
+.form label { margin-right: 6px;}
+.form input { padding: 6px 8px; font-size: 14px; margin-right: 14px;
+background: #f3f3f3; border: 1px solid #ccc; border-radius: 4px; color: #555;}
+.status { font-size: 13px; color: #444; margin: 8px 0 12px;}
+table { border-collapse: collapse; width: 100%; font-size: 13px;}
+th { background: #1f4e79; color: #fff; padding: 8px; text-align: left;}
+td { border-bottom: 1px solid #ddd; padding: 8px; vertical-align: top;}
+tr:nth-child(even) td { background: #f2f6fa;}
+a { color: #1f4e79; word-break: break-all;}
+</style>
+</head>
+<body>
+<h1>営業先リスト収集ツール（デモ）</h1>
+
+<div class="demo-note">
+⚠ これは共有用のデモです。表示されているのはサンプルデータで、このページから新しい収集はできません。
+</div>
+
+<div class="form">
+<label>地域</label><input type="text" value="東京都中央区" disabled>
+<label>業種</label><input type="text" value="美容室" disabled>
+</div>
+
+<div class="status">東京都中央区 × 美容室 の検索結果（サンプルデータ）を表示しています（4 件）</div>
+
+<table>
+<thead>
+<tr>
+<th>事業者名</th>
+<th>所在地</th>
+<th>Webサイト</th>
+<th>スマホ対応</th>
+<th>SSL</th>
+<th>表示速度スコア</th>
+<th>気になる点</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+
+<script>
+var ROWS = [
+{
+name: "MINX ginza美容室",
+address: "日本、〒104-0061 東京都中央区銀座２丁目５−４ ファザード銀座2F/7F",
+url: "https://minx-net.co.jp/salon/ginza",
+mobile: "対応", ssl: "有", score: "56",
+summary: "表示速度に改善の余地があります。"
+},
+{
+name: "Hair Salon MINX ginza central美容室",
+address: "日本、〒104-0061 東京都中央区銀座５丁目７−６ Iliv4F",
+url: "https://minx-net.co.jp/salon/ginzacentral",
+mobile: "対応", ssl: "有", score: "56",
+summary: "表示速度に改善の余地があります。"
+},
+{
+name: "美容室 Neolive GINZA 銀座店",
+address: "日本、〒104-0061 東京都中央区銀座２丁目６−５ 銀座トレシャス 5F",
+url: "https://www.neolive.co.jp/salon/56/",
+mobile: "対応", ssl: "有", score: "41",
+summary: "表示速度が遅く、訪問者の離脱につながりやすい状態です。"
+},
+{
+name: "marju GINZA",
+address: "日本、〒104-0061 東京都中央区銀座７丁目１２−１８ 2F",
+url: "https://kenje-group.co.jp/salon/marju/",
+mobile: "対応", ssl: "有", score: "21",
+summary: "表示速度が遅く、訪問者の離脱につながりやすい状態です。"
+}
+];
+
+function esc(s) {
+return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+var html = ROWS.map(function (r) {
+return '<tr>' +
+'<td>' + esc(r.name) + '</td>' +
+'<td>' + esc(r.address) + '</td>' +
+'<td><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.url) + '</a></td>' +
+'<td>' + esc(r.mobile) + '</td>' +
+'<td>' + esc(r.ssl) + '</td>' +
+'<td>' + esc(r.score) + '</td>' +
+'<td>' + esc(r.summary) + '</td>' +
+'</tr>';
+}).join('');
+document.getElementById('tbody').innerHTML = html;
+</script>
+</body>
+</html>
