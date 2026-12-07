@@ -1,7 +1,9 @@
 """Web サイトの診断部.
 
-  - 表示速度・スマホ対応: PageSpeed Insights API (公式・無料・キー不要)
-    strategy=mobile で Lighthouse の performance スコアと viewport 監査を取得する。
+  - 表示速度: PageSpeed Insights API (公式・無料・キー不要)
+    strategy=mobile で Lighthouse の performance スコアを取得する。
+  - スマホ対応: 対象ページの HTML を取得し、viewport メタタグの有無で判定する。
+    (Lighthouse の viewport 監査は現行の PageSpeed API では返らなくなったため使わない)
   - SSL: HTTPS リクエスト (プロキシ環境変数を尊重) で確認し、判定できない場合は対象ホストへの直接 TLS 接続で確認する。
 
 診断に失敗しても例外で落とさず、取得失敗として記録して処理を続ける。
@@ -10,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import re
 import socket
 import ssl
 import urllib.error
@@ -23,24 +26,48 @@ PAGESPEED_URL = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
 @dataclass
 class Diagnostics:
     score: int | None = None      # PageSpeed performance スコア (0-100)
-    mobile: bool | None = None    # viewport 監査が通れば True (スマホ対応)
+    mobile: bool | None = None    # ページに viewport メタタグがあれば True (スマホ対応)
     ssl_ok: bool | None = None    # TLS 接続・証明書検証が通れば True
     failed: bool = False          # PageSpeed 取得自体に失敗したか
 
 
 def parse_pagespeed(body: dict) -> tuple[int | None, bool | None]:
-    """PageSpeed API の応答 JSON から (スコア, スマホ対応) を取り出す純関数."""
+    """PageSpeed API の応答 JSON から (スコア, スマホ対応) を取り出す純関数.
+
+    スマホ対応は現行 Lighthouse が viewport 監査を返さないため常に None を返し、
+    実際の判定は check_mobile_viewport (HTML の viewport メタタグ確認) で行う。
+    """
     lighthouse = body.get("lighthouseResult", {})
     categories = lighthouse.get("categories", {})
     performance = categories.get("performance", {})
     raw_score = performance.get("score")
     score = round(raw_score * 100) if isinstance(raw_score, (int, float)) else None
+    return score, None
 
-    audits = lighthouse.get("audits", {})
-    viewport = audits.get("viewport", {})
-    viewport_score = viewport.get("score")
-    mobile = (viewport_score == 1) if isinstance(viewport_score, (int, float)) else None
-    return score, mobile
+
+_VIEWPORT_META_RE = re.compile(r'<meta[^>]*\bname\s*=\s*["\']?viewport\b', re.IGNORECASE)
+
+
+def has_viewport_meta(html: str) -> bool:
+    """HTML 文字列に viewport メタタグが含まれるかを返す純関数."""
+    return bool(_VIEWPORT_META_RE.search(html))
+
+
+def check_mobile_viewport(url: str, timeout: float = 15.0) -> bool | None:
+    """対象ページの HTML を取得し、viewport メタタグの有無でスマホ対応を判定する.
+
+    戻り値: 有=True / 無=False / 取得できず判定不能=None。
+    """
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "business-list-tool/0.1"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            charset = resp.headers.get_content_charset() or "utf-8"
+            raw = resp.read(300_000)
+    except Exception:
+        return None
+    return has_viewport_meta(raw.decode(charset, errors="replace"))
 
 
 def check_pagespeed(url: str, timeout: float = 120.0) -> tuple[int | None, bool | None, bool]:
@@ -151,7 +178,8 @@ def mobile_label(value: bool | None) -> str:
 
 
 def diagnose(url: str) -> Diagnostics:
-    """1 件分の診断 (PageSpeed + SSL) をまとめて実行する."""
-    score, mobile, failed = check_pagespeed(url)
+    """1 件分の診断 (PageSpeed + viewport + SSL) をまとめて実行する."""
+    score, _unused_mobile, failed = check_pagespeed(url)
+    mobile = check_mobile_viewport(url)
     ssl_ok = check_ssl(url)
     return Diagnostics(score=score, mobile=mobile, ssl_ok=ssl_ok, failed=failed)

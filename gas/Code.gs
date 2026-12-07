@@ -402,19 +402,35 @@ function loadMock_(industry) {
 
 // ===== 診断部 (diagnose.py 相当) =====
 
-/** PageSpeed API の応答 JSON から (スコア, スマホ対応) を取り出す */
+/** PageSpeed API の応答 JSON から表示速度スコアを取り出す。
+ * スマホ対応は現行 Lighthouse が viewport 監査を返さないため、
+ * checkMobileViewport_ (HTML の viewport メタタグ確認) で別途判定する。 */
 function parsePagespeed_(body) {
   var lighthouse = body.lighthouseResult || {};
   var categories = lighthouse.categories || {};
   var performance = categories.performance || {};
   var rawScore = performance.score;
   var score = (typeof rawScore === 'number') ? Math.round(rawScore * 100) : null;
+  return { score: score, mobile: null };
+}
 
-  var audits = lighthouse.audits || {};
-  var viewport = audits.viewport || {};
-  var viewportScore = viewport.score;
-  var mobile = (typeof viewportScore === 'number') ? (viewportScore === 1) : null;
-  return { score: score, mobile: mobile };
+/**
+ * 対象ページの HTML を取得し、viewport メタタグの有無でスマホ対応を判定する。
+ * 戻り値: true (対応) / false (未対応) / null (取得できず判定不能)
+ */
+function checkMobileViewport_(url) {
+  try {
+    var resp = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; business-list-tool/0.1)' }
+    });
+    if (resp.getResponseCode() >= 400) return null;
+    var html = resp.getContentText();
+    return /<meta[^>]*name\s*=\s*["']?viewport/i.test(html);
+  } catch (e) {
+    return null;
+  }
 }
 
 /**
@@ -483,11 +499,12 @@ function mobileLabel_(value) {
   return '取得失敗';
 }
 
-/** 1 件分の診断 (PageSpeed + SSL) をまとめて実行する */
+/** 1 件分の診断 (PageSpeed + viewport + SSL) をまとめて実行する */
 function diagnose_(url) {
   var ps = checkPagespeed_(url);
+  var mobile = checkMobileViewport_(url);
   var sslOk = checkSsl_(url);
-  return { score: ps.score, mobile: ps.mobile, sslOk: sslOk, failed: ps.failed };
+  return { score: ps.score, mobile: mobile, sslOk: sslOk, failed: ps.failed };
 }
 
 // ===== 要約部 (summarize.py 相当) =====
@@ -659,7 +676,8 @@ function runMock() {
 // 実行はデプロイしたユーザーの権限で行われ、API キーはサーバー側に留まる。
 
 /** Web アプリの画面 (Index.html) を返す。取得済みの結果があれば初期表示用に埋め込む */
-function doGet() {
+
+function doGet(e) {
   var template = HtmlService.createTemplateFromFile('Index');
   template.initialRows = readSavedResults_();
   return template.evaluate().setTitle('営業先リスト収集ツール');
