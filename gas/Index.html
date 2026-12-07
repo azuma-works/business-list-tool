@@ -113,7 +113,10 @@
     setStatus('完了: ' + result.total + ' 件を収集 (Webサイトあり ' + result.withSite + ' 件)', false);
   }
   var INITIAL_ROWS = <?= JSON.stringify(initialRows || []).replace(/</g, '\\u003c') ?>;
-  if (INITIAL_ROWS.length) {
+  if (typeof INITIAL_ROWS === 'string') {
+    try { INITIAL_ROWS = JSON.parse(INITIAL_ROWS); } catch (e) { INITIAL_ROWS = []; }
+  }
+  if (INITIAL_ROWS && INITIAL_ROWS.length) {
     document.getElementById('result').innerHTML = buildTable(INITIAL_ROWS);
     setStatus('東京都中央区 × 美容室 の検索結果（サンプルデータ）を表示しています（' + INITIAL_ROWS.length + ' 件）', false);
   }
