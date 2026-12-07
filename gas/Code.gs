@@ -677,6 +677,8 @@ function runMock() {
 
 /** Web アプリの画面 (Index.html) を返す。取得済みの結果があれば初期表示用に埋め込む */
 
+
+
 function doGet(e) {
   var template = HtmlService.createTemplateFromFile('Index');
   template.initialRows = readSavedResults_();
