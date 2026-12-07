@@ -2,7 +2,7 @@
 
   - 表示速度・スマホ対応: PageSpeed Insights API (公式・無料・キー不要)
     strategy=mobile で Lighthouse の performance スコアと viewport 監査を取得する。
-  - SSL: 対象ホストへ実際に TLS 接続し、証明書検証が通るかを確認する。
+  - SSL: HTTPS リクエスト (プロキシ環境変数を尊重) で確認し、判定できない場合は対象ホストへの直接 TLS 接続で確認する。
 
 診断に失敗しても例外で落とさず、取得失敗として記録して処理を続ける。
 """
@@ -64,24 +64,72 @@ def check_pagespeed(url: str, timeout: float = 120.0) -> tuple[int | None, bool 
     return score, mobile, False
 
 
-def check_ssl(url: str, timeout: float = 10.0) -> bool | None:
-    """対象ホスト :443 へ TLS 接続を試みる.
+def _ssl_via_https_request(url: str, timeout: float) -> bool | None:
+    """HTTPS リクエスト (プロキシ環境変数を尊重) で TLS を確認する.
 
-    戻り値: 接続・証明書検証が成功すれば True、TLS の問題があれば False、
-    ホスト名を解決できない等で判定できない場合は None。
+    応答が返れば (HTTP エラーでも) TLS は成立しているので True。
+    証明書エラー等の TLS 失敗は False。それ以外は判定不能として None。
+    """
+    request = urllib.request.Request(url, headers={"User-Agent": "business-list-tool/0.1"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout):
+            return True
+    except urllib.error.HTTPError:
+        return True  # HTTP エラーでも TLS ハンドシェイクは成立している
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, ssl.SSLError):
+            return False
+        return None
+    except Exception:
+        return None
+
+
+def _ssl_via_direct(url: str, timeout: float) -> bool | None:
+    """対象ホスト :443 へ直接 TLS 接続を試みる.
+
+    証明書検証が成功すれば True、TLS の問題があれば False、
+    判定できない場合 (名前解決失敗・タイムアウト・中間装置の介在が
+    疑われる応答) は None。
     """
     host = urllib.parse.urlparse(url).hostname
     if not host:
         return None
     context = ssl.create_default_context()
     try:
-        with socket.create_connection((host, 443), timeout=timeout) as sock:
-            with context.wrap_socket(sock, server_hostname=host):
-                return True
+        sock = socket.create_connection((host, 443), timeout=timeout)
     except socket.gaierror:
         return None
-    except (ssl.SSLError, ConnectionError, TimeoutError, OSError):
+    except ConnectionRefusedError:
+        return False  # 443 で待ち受けていない = HTTPS 未対応とみなす
+    except (TimeoutError, OSError):
+        return None
+    try:
+        with sock:
+            with context.wrap_socket(sock, server_hostname=host):
+                return True
+    except ssl.SSLError as exc:
+        # 相手が TLS で応答していない場合は中間装置 (プロキシ等) の
+        # 介在が疑われるため、サイト側の問題と断定しない
+        if "WRONG_VERSION_NUMBER" in str(exc):
+            return None
         return False
+    except (ConnectionError, TimeoutError, OSError):
+        return None
+
+
+def check_ssl(url: str, timeout: float = 10.0) -> bool | None:
+    """SSL (HTTPS) 対応を確認する.
+
+    まず HTTPS リクエスト (プロキシ環境でも動作) で確認し、
+    判定できない場合に直接 TLS 接続で確認する。
+    戻り値: 有=True / 無=False / 不明=None。
+    """
+    if not urllib.parse.urlparse(url).hostname:
+        return None
+    result = _ssl_via_https_request(url, timeout)
+    if result is not None:
+        return result
+    return _ssl_via_direct(url, timeout)
 
 
 def ssl_label(value: bool | None) -> str:

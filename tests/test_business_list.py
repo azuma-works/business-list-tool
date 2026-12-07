@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from collect import Business, load_mock
-from diagnose import Diagnostics, mobile_label, parse_pagespeed, ssl_label
+from diagnose import Diagnostics, check_ssl, mobile_label, parse_pagespeed, ssl_label
 from report import NO_WEBSITE_SUMMARY, build_row
 from summarize import rule_based_summary
 
@@ -48,6 +48,10 @@ class TestParsePagespeed(unittest.TestCase):
         score, mobile = parse_pagespeed(body)
         self.assertEqual(score, 40)
         self.assertIs(mobile, False)
+
+    def test_check_ssl_invalid_url(self):
+        # ホスト名のない URL はネットワークに触れず None (不明)
+        self.assertIsNone(check_ssl("not-a-url"))
 
     def test_parse_empty_response(self):
         self.assertEqual(parse_pagespeed({}), (None, None))
