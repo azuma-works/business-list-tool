@@ -27,11 +27,14 @@
   .score-bad { color: #c62828; font-weight: bold; }
   .score-fail { color: #c62828; }
   a { color: #1f4e79; word-break: break-all; }
+  .warning { background: #fff8e1; border: 1px solid #e0a800; border-radius: 8px; padding: 10px 14px; max-width: 860px; font-size: 13px; color: #6d5200; margin-bottom: 16px; }
 </style>
 </head>
 <body>
 <h1>営業先リスト収集ツール</h1>
 <p class="lead">地域と業種を指定すると、事業者の一覧と Web サイトの診断結果（スマホ対応・SSL・表示速度・気になる点）を表示します。診断には1件あたり数秒かかります。</p>
+
+<div class="warning">⚠ 追加のデータ取得には API が必要です。下に表示されているのは取得済みのサンプルデータです。新しく事業者を収集するには Google Places API、Web サイトの診断には PageSpeed API のキー設定が必要です（API キーは利用する側でご用意ください）。</div>
 
 <div class="panel">
   <label for="area">地域</label>
@@ -84,11 +87,11 @@
     if (v === '取得失敗') return '<td class="center score-fail">取得失敗</td>';
     return '<td class="center">' + esc(v) + '</td>';
   }
-  function render(result) {
+  function buildTable(rows) {
     var html = '<table><tr>' +
       ['事業者名', '業種', '所在地', 'WebサイトURL', 'スマホ対応', 'SSL', '表示速度スコア', '気になる点']
         .map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
-    result.rows.forEach(function (row, i) {
+    rows.forEach(function (row, i) {
       html += '<tr' + (i % 2 === 1 ? ' class="alt"' : '') + '>' +
         '<td>' + esc(row[0]) + '</td>' +
         '<td>' + esc(row[1]) + '</td>' +
@@ -103,8 +106,16 @@
         '</tr>';
     });
     html += '</table>';
-    document.getElementById('result').innerHTML = html;
+    return html;
+  }
+  function render(result) {
+    document.getElementById('result').innerHTML = buildTable(result.rows);
     setStatus('完了: ' + result.total + ' 件を収集 (Webサイトあり ' + result.withSite + ' 件)', false);
+  }
+  var INITIAL_ROWS = <?= JSON.stringify(initialRows || []).replace(/</g, '\\u003c') ?>;
+  if (INITIAL_ROWS.length) {
+    document.getElementById('result').innerHTML = buildTable(INITIAL_ROWS);
+    setStatus('取得済みのサンプルデータを表示しています（' + INITIAL_ROWS.length + ' 件）', false);
   }
   function run(mock) {
     var area = document.getElementById('area').value.trim();

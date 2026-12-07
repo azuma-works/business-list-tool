@@ -313,13 +313,13 @@ function formatResultSheet_(sheet, rowCount) {
  * Text Search は 1 クエリ最大 60 件 (20 件 × 3 ページ) まで。
  * キーがない場合は結果を偽装せず例外を投げる。
  */
-function fetchPlaces_(area, industry) {
+function fetchPlaces_(area, industry, limit) {
   var apiKey = (PropertiesService.getScriptProperties().getProperty('GOOGLE_PLACES_API_KEY') || '').trim();
   if (!apiKey) {
     throw new Error('スクリプトプロパティ GOOGLE_PLACES_API_KEY が設定されていません。メニュー「設定（APIキー）」から設定するか、「モックで試す」を使ってください。');
   }
 
-  var maxResults = 60;
+  var maxResults = limit ? Math.max(1, Math.min(60, limit)) : 60;
   var businesses = [];
   var pageToken = null;
 
@@ -658,10 +658,26 @@ function runMock() {
 // Web アプリとしてデプロイすると、コードを見せずに画面だけを共有できる。
 // 実行はデプロイしたユーザーの権限で行われ、API キーはサーバー側に留まる。
 
-/** Web アプリの画面 (Index.html) を返す */
+/** Web アプリの画面 (Index.html) を返す。取得済みの結果があれば初期表示用に埋め込む */
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('営業先リスト収集ツール');
+  var template = HtmlService.createTemplateFromFile('Index');
+  template.initialRows = readSavedResults_();
+  return template.evaluate().setTitle('営業先リスト収集ツール');
+}
+
+/**
+ * 「結果」シートに保存済みのデータ行を文字列の 2 次元配列で返す。
+ * Web アプリの初期表示 (取得済みサンプルデータ) 用。シートがなければ空配列。
+ */
+function readSavedResults_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return [];
+  var sheet = ss.getSheetByName(RESULT_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, RESULT_COLUMNS.length).getValues();
+  return values.map(function (row) {
+    return row.map(function (v) { return String(v); });
+  });
 }
 
 /** 画面のドロップダウン候補 (地域・業種) を返す */
