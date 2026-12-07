@@ -12,6 +12,10 @@ CrowdWorks 案件「地域・業種で営業先リストを集める仕組みの
 3. **要約**: 生成 AI（OpenAI 互換 API、任意）でサイトの気になる点を 1〜2 行に要約。未設定時は診断結果からのルールベース要約に自動で切り替わります
 4. **出力**: CSV（UTF-8 BOM 付き、そのまま Google スプレッドシート / Excel に取り込み可能）
 
+## GAS 版（スプレッドシート完結形）
+
+同じパイプラインを Google スプレッドシートの中で完結させる形の実装が [`gas/`](gas/) にあります。「入力」シートに地域と業種を入れてメニューから実行すると、「結果」シートに一覧が出力されます。導入手順は [`gas/README.md`](gas/README.md) を参照してください。
+
 ## 取得方法について
 
 - 事業者情報は **公式 API（Google Places API）のみ** で取得します。スクレイピングは行いません
@@ -63,6 +67,7 @@ python3 -m unittest discover -s tests -v
 | `summarize.py` | 要約部（生成 AI / ルールベース） |
 | `report.py` | CSV 出力部 |
 | `data/sample_businesses.json` | モック用サンプルデータ |
+| `gas/Code.gs` | GAS 版本体（スプレッドシート完結形） |
 | `tests/` | 単体テスト |
 
 Python 3 標準ライブラリのみで動作します（追加インストール不要）。
