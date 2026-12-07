@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>営業先リスト収集ツール</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; color: #222; background: #f7f9fb; }
+  h1 { font-size: 20px; color: #1f4e79; margin: 0 0 4px; }
+  p.lead { margin: 0 0 16px; color: #555; font-size: 13px; }
+  .panel { background: #fff; border: 1px solid #b7c9e2; border-radius: 8px; padding: 16px; max-width: 860px; }
+  label { font-size: 13px; font-weight: bold; margin-right: 6px; }
+  input { font-size: 14px; padding: 6px 8px; border: 1px solid #b7c9e2; border-radius: 4px; margin-right: 12px; }
+  button { font-size: 14px; padding: 7px 16px; border: none; border-radius: 4px; cursor: pointer; margin-right: 8px; }
+  button.primary { background: #1f4e79; color: #fff; }
+  button.secondary { background: #dbe7f3; color: #1f4e79; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #status { margin-top: 12px; font-size: 13px; color: #555; min-height: 18px; }
+  #status.error { color: #c62828; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; background: #fff; font-size: 13px; }
+  th { background: #1f4e79; color: #fff; padding: 8px; text-align: center; }
+  td { border: 1px solid #b7c9e2; padding: 6px 8px; vertical-align: top; }
+  tr.alt td { background: #eef3f8; }
+  td.center { text-align: center; }
+  .score-good { color: #1e7d32; font-weight: bold; }
+  .score-mid { color: #b26a00; font-weight: bold; }
+  .score-bad { color: #c62828; font-weight: bold; }
+  .score-fail { color: #c62828; }
+  a { color: #1f4e79; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>営業先リスト収集ツール</h1>
+<p class="lead">地域と業種を指定すると、事業者の一覧と Web サイトの診断結果（スマホ対応・SSL・表示速度・気になる点）を表示します。診断には1件あたり数秒かかります。</p>
+
+<div class="panel">
+  <label for="area">地域</label>
+  <input id="area" list="regionList" placeholder="例: 中央区">
+  <datalist id="regionList"></datalist>
+  <label for="industry">業種</label>
+  <input id="industry" list="industryList" placeholder="例: 美容室">
+  <datalist id="industryList"></datalist>
+  <button class="primary" id="runBtn" onclick="run(false)">収集を実行</button>
+  <button class="secondary" id="mockBtn" onclick="run(true)">モックで試す</button>
+  <div id="status"></div>
+</div>
+
+<div id="result"></div>
+
+<script>
+  function fillList(id, values) {
+    var dl = document.getElementById(id);
+    values.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v;
+      dl.appendChild(o);
+    });
+  }
+  google.script.run.withSuccessHandler(function (lists) {
+    fillList('regionList', lists.regions);
+    fillList('industryList', lists.industries);
+  }).apiGetLists();
+
+  function setBusy(busy) {
+    document.getElementById('runBtn').disabled = busy;
+    document.getElementById('mockBtn').disabled = busy;
+  }
+  function setStatus(text, isError) {
+    var el = document.getElementById('status');
+    el.textContent = text;
+    el.className = isError ? 'error' : '';
+  }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function scoreCell(v) {
+    var n = parseInt(v, 10);
+    if (!isNaN(n)) {
+      var cls = n >= 90 ? 'score-good' : n >= 50 ? 'score-mid' : 'score-bad';
+      return '<td class="center ' + cls + '">' + n + '</td>';
+    }
+    if (v === '取得失敗') return '<td class="center score-fail">取得失敗</td>';
+    return '<td class="center">' + esc(v) + '</td>';
+  }
+  function render(result) {
+    var html = '<table><tr>' +
+      ['事業者名', '業種', '所在地', 'WebサイトURL', 'スマホ対応', 'SSL', '表示速度スコア', '気になる点']
+        .map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
+    result.rows.forEach(function (row, i) {
+      html += '<tr' + (i % 2 === 1 ? ' class="alt"' : '') + '>' +
+        '<td>' + esc(row[0]) + '</td>' +
+        '<td>' + esc(row[1]) + '</td>' +
+        '<td>' + esc(row[2]) + '</td>' +
+        '<td>' + (row[3] && row[3] !== 'なし'
+          ? '<a href="' + esc(row[3]) + '" target="_blank" rel="noopener">' + esc(row[3]) + '</a>'
+          : 'なし') + '</td>' +
+        '<td class="center">' + esc(row[4]) + '</td>' +
+        '<td class="center">' + esc(row[5]) + '</td>' +
+        scoreCell(row[6]) +
+        '<td>' + esc(row[7]) + '</td>' +
+        '</tr>';
+    });
+    html += '</table>';
+    document.getElementById('result').innerHTML = html;
+    setStatus('完了: ' + result.total + ' 件を収集 (Webサイトあり ' + result.withSite + ' 件)', false);
+  }
+  function run(mock) {
+    var area = document.getElementById('area').value.trim();
+    var industry = document.getElementById('industry').value.trim();
+    if (!mock && (!area || !industry)) {
+      setStatus('地域と業種を入力してください。', true);
+      return;
+    }
+    setBusy(true);
+    document.getElementById('result').innerHTML = '';
+    setStatus(mock ? 'モックデータを診断しています…' : '収集と診断を実行しています…', false);
+    var runner = google.script.run
+      .withSuccessHandler(function (res) { setBusy(false); render(res); })
+      .withFailureHandler(function (e) { setBusy(false); setStatus('エラー: ' + e.message, true); });
+    if (mock) {
+      runner.apiRunMock(industry);
+    } else {
+      runner.apiRunCollection(area, industry);
+    }
+  }
+</script>
+</body>
+</html>

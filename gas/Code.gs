@@ -599,8 +599,8 @@ function buildRow_(business, diag, summary) {
 
 // ===== 実行エントリポイント =====
 
-/** 収集済み事業者リストに対して診断・要約・書き出しを行う共通処理 */
-function runPipeline_(businesses) {
+/** 収集済み事業者リストに対して診断・要約を行い、結果行を組み立てる */
+function collectRows_(businesses) {
   var rows = businesses.map(function (business) {
     if (business.website) {
       var diag = diagnose_(business.website);
@@ -609,9 +609,15 @@ function runPipeline_(businesses) {
     }
     return buildRow_(business, null, '');
   });
-  writeResults_(rows);
   var withSite = businesses.filter(function (b) { return !!b.website; }).length;
-  return { total: businesses.length, withSite: withSite };
+  return { rows: rows, total: businesses.length, withSite: withSite };
+}
+
+/** 収集済み事業者リストに対して診断・要約・書き出しを行う共通処理 */
+function runPipeline_(businesses) {
+  var result = collectRows_(businesses);
+  writeResults_(result.rows);
+  return result;
 }
 
 /** メニュー「収集を実行」: 「入力」シートの地域・業種で本番収集する */
@@ -646,4 +652,42 @@ function runMock() {
   }
   var result = runPipeline_(businesses);
   ui.alert('完了 (モック): ' + result.total + ' 件を収集 (Webサイトあり ' + result.withSite + ' 件) → 「結果」シートに出力しました。');
+}
+
+// ===== Web アプリ =====
+// Web アプリとしてデプロイすると、コードを見せずに画面だけを共有できる。
+// 実行はデプロイしたユーザーの権限で行われ、API キーはサーバー側に留まる。
+
+/** Web アプリの画面 (Index.html) を返す */
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('営業先リスト収集ツール');
+}
+
+/** 画面のドロップダウン候補 (地域・業種) を返す */
+function apiGetLists() {
+  return { regions: REGION_LIST, industries: INDUSTRY_LIST };
+}
+
+/** Web アプリ用: モックデータで収集・診断し、結果行を返す */
+function apiRunMock(industry) {
+  var businesses = loadMock_(String(industry || '').trim());
+  if (businesses.length === 0) {
+    throw new Error('サンプルデータにその業種の事業者がありません。業種を空にするか「美容室」「カフェ」を指定してください。');
+  }
+  return collectRows_(businesses);
+}
+
+/** Web アプリ用: Places API で本番収集・診断し、結果行を返す */
+function apiRunCollection(area, industry) {
+  area = String(area || '').trim();
+  industry = String(industry || '').trim();
+  if (!area || !industry) {
+    throw new Error('地域と業種を入力してください。');
+  }
+  var businesses = fetchPlaces_(area, industry);
+  if (businesses.length === 0) {
+    throw new Error('該当する事業者が見つかりませんでした。');
+  }
+  return collectRows_(businesses);
 }
